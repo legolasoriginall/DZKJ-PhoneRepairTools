@@ -87,6 +87,37 @@ CATALOG = [
     ('lg','LG G2','g2','D802',2013,'4G LTE','Qualcomm Snapdragon 800 (MSM8974)','free',66,125),
     ('lg','LG V20','h910','H910',2016,'4G LTE','Qualcomm Snapdragon 820','free',68,132),
     ('htc','HTC Dream / T-Mobile G1','dream','T-Mobile G1',2008,'3G HSPA','Qualcomm MSM7201A','free',62,118),
+    # Widely repaired models; catalog metadata only (no board/codename claims).
+    ('apple','iPhone 7','','',2016,'4G LTE','Apple A10 Fusion','free',67,123),
+    ('apple','iPhone 8','','',2017,'4G LTE','Apple A11 Bionic','free',67,123),
+    ('apple','iPhone 11','','',2019,'4G LTE','Apple A13 Bionic','free',68,132),
+    ('apple','iPhone 13 Pro','','',2021,'5G NR','Apple A15 Bionic','free',68,132),
+    ('apple','iPhone 14','','',2022,'5G NR','Apple A15 Bionic','free',68,132),
+    ('apple','iPhone 15','','',2023,'5G NR','Apple A16 Bionic','free',68,133),
+    ('samsung','Samsung Galaxy S6','','',2015,'4G LTE','Samsung Exynos 7420','free',68,130),
+    ('samsung','Samsung Galaxy S7','','',2016,'4G LTE','Samsung Exynos 8890','free',68,130),
+    ('samsung','Samsung Galaxy S9','','',2018,'4G LTE','Samsung Exynos 9810','free',68,135),
+    ('samsung','Samsung Galaxy S23','','',2023,'5G NR','Qualcomm Snapdragon 8 Gen 2 for Galaxy','free',72,145),
+    ('samsung','Samsung Galaxy Note 8','','',2017,'4G LTE','Samsung Exynos 8895','free',70,140),
+    ('samsung','Samsung Galaxy Note 9','','',2018,'4G LTE','Samsung Exynos 9810','free',70,140),
+    ('samsung','Samsung Galaxy A52','','',2021,'4G LTE','Qualcomm Snapdragon 720G','free',70,140),
+    ('samsung','Samsung Galaxy Z Flip 5','','',2023,'5G NR','Qualcomm Snapdragon 8 Gen 2 for Galaxy','free',70,145),
+    ('google','Google Pixel 4','','',2019,'4G LTE','Qualcomm Snapdragon 855','free',68,130),
+    ('google','Google Pixel 5','','',2020,'5G NR','Qualcomm Snapdragon 765G','free',68,130),
+    ('google','Google Pixel 6a','','',2022,'5G NR','Google Tensor','free',68,132),
+    ('google','Google Pixel 7','','',2022,'5G NR','Google Tensor G2','free',70,140),
+    ('google','Google Pixel 8 Pro','','',2023,'5G NR','Google Tensor G3','free',70,140),
+    ('xiaomi','Redmi Note 10 Pro','','',2021,'4G LTE','Qualcomm Snapdragon 732G','free',70,140),
+    ('xiaomi','Poco F3','','',2021,'5G NR','Qualcomm Snapdragon 870','free',70,140),
+    ('xiaomi','Xiaomi 13','','',2022,'5G NR','Qualcomm Snapdragon 8 Gen 2','free',70,140),
+    ('oneplus','OnePlus 7 Pro','','',2019,'4G LTE','Qualcomm Snapdragon 855','free',70,140),
+    ('oneplus','OnePlus 9','','',2021,'5G NR','Qualcomm Snapdragon 888','free',70,140),
+    ('huawei','Huawei P20 Pro','','',2018,'4G LTE','HiSilicon Kirin 970','free',70,138),
+    ('huawei','Huawei Mate 20 Pro','','',2018,'4G LTE','HiSilicon Kirin 980','free',70,140),
+    ('huawei','Huawei P40 Pro','','',2020,'5G NR','HiSilicon Kirin 990 5G','free',70,140),
+    ('lg','LG G4','','',2015,'4G LTE','Qualcomm Snapdragon 808','free',68,130),
+    ('sony','Sony Xperia XZ','','',2016,'4G LTE','Qualcomm Snapdragon 820','free',68,132),
+    ('htc','HTC U11','','',2017,'4G LTE','Qualcomm Snapdragon 835','free',68,132),
 ]
 
 BRANDS = [
@@ -289,6 +320,8 @@ def seed_if_empty():
             if not db.execute('SELECT 1 FROM components WHERE device_id=? LIMIT 1', (device_id,)).fetchone():
                 _seed_device_cad(db, device_id, row)
                 added['cad_devices'] += 1
+        # Provenance for rows this seeder owns; imported rows keep their source.
+        db.execute("UPDATE devices SET catalog_source=COALESCE(catalog_source,'seed'),catalog_license=COALESCE(catalog_license,'project')")
         db.commit()
     except Exception:
         db.rollback()
