@@ -20,7 +20,27 @@ GitHub Pages نمی‌تواند Flask را اجرا کند (فقط فایل ا�
 python run.py
 ```
 
-و آدرس `https://<codespace>-5000.app.github.dev` را باز کنید. این آدرس تا وقتی Codespace خاموش نشده فعال است؛ برای دامنه دائمی، ایمیج Docker همین ریپو را روی یک هاست کانتینری (Render/Railway/Fly) دیپلوی کنید. فایل `render.yaml` برای Render آماده است.
+و آدرس `https://<codespace>-5000.app.github.dev` را باز کنید. این آدرس تا وقتی Codespace خاموش نشده فعال است؛ برای دامنه دائمی از بخش بعدی استفاده کنید.
+
+### دامنه دائمی روی Render / Permanent domain on Render
+
+ایمیج Docker همین ریپو با فایل `render.yaml` دیپلوی می‌شود، آدرس دائمی `https://<service-name>.onrender.com` می‌گیرید و SQLite روی یک **دیسک ماندگار** در `/data` می‌ماند (بین ری‌استارت و دیپلوی پاک نمی‌شود).
+
+مراحل اتصال ریپو:
+
+1. ریپو روی GitHub است؛ در Render به حساب GitHub خودتان اجازهٔ دسترسی به این ریپو را بدهید (برای ریپوی خصوصی، هنگام اتصال GitHub App را روی همین ریپو مجاز کنید).
+2. در داشبورد Render: **New → Blueprint**، ریپوی `DZKJ-PhoneRepairTools` را انتخاب و شاخهٔ `main` را تأیید کنید. Render فایل `render.yaml` را می‌خواند و سرویس را از `./Dockerfile` می‌سازد؛ نیازی به تنظیم دستی نیست.
+3. پلن را `starter` یا بالاتر نگه دارید: **دیسک روی پلن رایگان پشتیبانی نمی‌شود** و فایل‌سیستم رایگان موقتی است.
+4. متغیرها از پیش در `render.yaml` آمده‌اند: `SECRET_KEY` خودکار ساخته می‌شود، `APP_ENV=production`، `DATABASE_PATH=/data/repair_pro.db`، `UPLOAD_FOLDER=/data/uploads`. فقط اگر درگاه زرین‌پال می‌خواهید `ZARINPAL_MERCHANT_ID` را در تب **Environment** وارد کنید و برای درگاه واقعی `ZARINPAL_SANDBOX=false` بگذارید.
+5. **Apply / Create Web Service** را بزنید؛ اولین بیلد چند دقیقه طول می‌کشد. وقتی وضعیت `Live` شد آدرس سرویس دائمی است، `/healthz` باید `200` برگرداند و داده‌های seed در اولین اجرا ساخته می‌شوند.
+6. دامنهٔ اختصاصی: **Settings → Custom Domains**، دامنه را اضافه کنید و رکورد `CNAME` که Render نشان می‌دهد را در DNS ثبت کنید.
+
+نکته‌های عملیاتی:
+
+- روی دیسک `/data` هم `repair_pro.db` (و `-wal`/`-shm`) و هم `uploads/` قرار می‌گیرد؛ حذف سرویس یا دیسک، داده را پاک می‌کند.
+- دیسک به یک نمونه وصل می‌شود؛ سرویس را تک‌نمونه نگه دارید و برای آن autoscale فعال نکنید.
+- پشتیبان‌گیری: از **Admin Studio** خروجی JSON بگیرید، یا در Shell سرویس `sqlite3 /data/repair_pro.db ".backup '/data/backup.db'"` را اجرا کنید.
+- همان ایمیج به‌صورت محلی: `docker build -t dzkj . && docker run -p 5000:5000 -e SECRET_KEY=dev-secret -v dzkj-data:/data dzkj`
 
 ## امکانات
 
