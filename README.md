@@ -88,3 +88,20 @@ python -c "import secrets;print(secrets.token_hex(32))"   # مقدار خروج�
 - `ZARINPAL_MERCHANT_ID` و `ZARINPAL_SANDBOX` درگاه پرداخت را فعال می‌کنند؛ خالی بودن آن همان Mock Gateway آفلاین است.
 - `SESSION_COOKIE_SECURE` در پروداکشن خودکار روشن است (کوکی سشن فقط روی HTTPS ارسال می‌شود) و در توسعه خاموش؛ با `true`/`false` قابل بازنویسی است.
 - سخت‌سازی ورود: رمز ثبت‌نام حداقل ۸ کاراکتر، حداکثر ۵ تلاش ناموفق در ۱۵ دقیقه برای هر ترکیب کاربر+IP (ذخیره در جدول `login_attempts`)، خروج فقط با `POST` و توکن CSRF، و سشن بعد از ورود موفق از نو ساخته می‌شود.
+
+## افزودن انبوه مدل‌ها / Bulk catalog import
+
+کاتالوگ با یک فایل CSV یا JSON گسترش می‌یابد، بدون نوشتن کد:
+
+```bash
+python -m app.catalog catalog.csv --source "vendor-dataset-2026" --license "commercial" --dry-run
+python -m app.catalog catalog.csv --source "vendor-dataset-2026" --license "commercial"
+```
+
+ستون‌های شناخته‌شده: `brand`, `brand_slug`, `model`, `release_year`, `network_gen`, `soc_chipset`, `code_name`, `board_number`, `access_level` (`free`/`vip`), `board_width_mm`, `board_height_mm`. فقط `model` و یکی از `brand`/`brand_slug` اجباری‌اند.
+
+- `--dry-run` همان کار را انجام می‌دهد و در پایان rollback می‌کند؛ برای پیش‌نمایش پیش از تغییر دادهٔ واقعی.
+- اجرای دوباره همان فایل بی‌خطر است: جفت (برند، مدل) موجود شمرده و رد می‌شود.
+- منبع و مجوز هر ردیف در `devices.catalog_source` و `devices.catalog_license` نگه داشته می‌شود؛ ردیف‌های seed با `seed`/`project` علامت می‌خورند.
+- این مسیر فقط **متادیتای کاتالوگ** را وارد می‌کند. فایل‌های برد و شماتیک (BoardView/BV/BRD) دارایی سازنده‌ها هستند و از طریق Admin Studio به‌صورت تک‌دستگاهی آپلود می‌شوند، نه در ریپو توزیع نمی‌شوند.
+- ریپو خصوصی است؛ دادهٔ خریداری‌شده را فقط در همین ریپوی خصوصی نگه دارید و از انتشار مجدد آن مطابق مجوز خرید مطمئن شوید.
