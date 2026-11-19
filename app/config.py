@@ -38,6 +38,16 @@ def _is_production():
     return bool(os.environ.get('RENDER') or os.environ.get('PORT'))
 
 
+def _secure_cookies():
+    """Session cookies are HTTPS-only in production unless explicitly overridden."""
+    value=(os.environ.get('SESSION_COOKIE_SECURE') or '').strip().lower()
+    if value in ('1','true','yes','on'):
+        return True
+    if value in ('0','false','no','off'):
+        return False
+    return _is_production()
+
+
 class Config:
     # No hardcoded fallback: an unset key is a dev warning or a hard failure.
     SECRET_KEY=os.environ.get('SECRET_KEY','').strip() or None
@@ -49,3 +59,5 @@ class Config:
     ZARINPAL_SANDBOX=os.environ.get('ZARINPAL_SANDBOX','true').lower() in ('1','true','yes')
     SESSION_COOKIE_HTTPONLY=True
     SESSION_COOKIE_SAMESITE='Lax'
+    # Without Secure the cookie can leak over plain HTTP; production is HTTPS.
+    SESSION_COOKIE_SECURE=_secure_cookies()

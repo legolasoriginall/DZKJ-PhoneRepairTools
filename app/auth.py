@@ -1,4 +1,5 @@
 import hashlib,hmac,secrets,functools
+from datetime import datetime,timedelta,timezone
 from flask import session,request,abort,g,redirect,url_for,flash
 from .database import get_db
 
@@ -36,3 +37,28 @@ def admin_required(fn):
         if g.user['role']!='admin': abort(403)
         return fn(*a,**kw)
     return wrap
+
+
+# Failed logins are stored in SQLite so the limit also holds across gunicorn
+# workers and survives restarts.
+LOGIN_MAX_FAILURES=5
+LOGIN_WINDOW_MINUTES=15
+MIN_PASSWORD_LENGTH=8
+
+
+def _now_utc():
+    return datetime.now(timezone.utc)
+
+def login_blocked(attempt_key):
+    cutoff=(_now_utc()-timedelta(minutes=LOGIN_WINDOW_MINUTES)).isoformat()
+    row=get_db().execute('SELECT COUNT(*) FROM login_attempts WHERE attempt_key=? AND attempted_at>=?',(attempt_key,cutoff)).fetchone()
+    return row[0]>=LOGIN_MAX_FAILURES
+
+def record_login_failure(attempt_key):
+    db=get_db(); now=_now_utc()
+    db.execute('INSERT INTO login_attempts(attempt_key,attempted_at) VALUES(?,?)',(attempt_key,now.isoformat()))
+    db.execute('DELETE FROM login_attempts WHERE attempted_at<?',((now-timedelta(days=1)).isoformat(),))
+    db.commit()
+
+def clear_login_failures(attempt_key):
+    db=get_db(); db.execute('DELETE FROM login_attempts WHERE attempt_key=?',(attempt_key,)); db.commit()
