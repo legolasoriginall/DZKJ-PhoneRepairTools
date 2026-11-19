@@ -4,18 +4,34 @@
 # https://<service-name>.onrender.com address; a custom domain can be added in
 # Settings -> Custom Domains.
 #
-# A disk needs a paid instance type (Starter or higher): the free plan has an
-# ephemeral filesystem and would re-seed the database on every restart.
+# Requirements for the data to persist:
+#   - A *paid* instance type. Free web services have an ephemeral filesystem and
+#     do not support disks, so the database would be re-seeded on every restart.
+#     "0.5c-512mb" ($7/month) is the cheapest paid plan that supports a disk.
+#   - The disk below, mounted at /data, with DATABASE_PATH and UPLOAD_FOLDER
+#     pointing inside it. Anything written outside the mount path is lost.
+#   - One instance only: a disk can be attached to a single instance, and Render
+#     cannot do zero-downtime deploys for a service that has a disk.
+#
+# Notes:
+#   - Only the mount path survives; the image's /data directory is masked by the
+#     disk, so the app recreates /data/uploads on startup.
+#   - Disks are billed at $0.25/GB/month. Size can be increased later but never
+#     decreased, and Render takes a daily snapshot kept for seven days.
+#   - The disk is not available during the Docker build, so never migrate or seed
+#     data at build time; seeding happens at startup in run/wsgi.
+#   - Shutdown delay cannot be customized for a service with a disk.
 services:
   - type: web
     name: dzkj-phone-repair-tools
     runtime: docker
     dockerfilePath: ./Dockerfile
     dockerContext: .
-    plan: starter
+    plan: 0.5c-512mb
     region: frankfurt
+    numInstances: 1
     healthCheckPath: /healthz
-    autoDeploy: true
+    autoDeployTrigger: commit
     disk:
       name: dzkj-data
       mountPath: /data
