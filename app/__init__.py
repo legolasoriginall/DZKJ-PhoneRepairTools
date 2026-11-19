@@ -2,7 +2,7 @@ import os, json, re, datetime, secrets
 from flask import Flask, Blueprint, render_template, request, redirect, url_for, session, g, jsonify, abort, flash, send_from_directory, current_app
 from .config import Config
 from .database import get_db, close_db
-from .auth import hash_password, verify_password, csrf_token, require_csrf, login_required, admin_required
+from .auth import hash_password, verify_password, csrf_token, require_csrf, login_required, admin_required, login_blocked, record_login_failure, clear_login_failures, MIN_PASSWORD_LENGTH
 from .payment import zarinpal_request, zarinpal_verify
 from .parsers import import_board_text, export_device_cad_json
 
@@ -26,19 +26,34 @@ def dashboard():
 @main.route('/login',methods=['GET','POST'])
 def login():
  if request.method=='POST':
-  require_csrf(); db=get_db(); u=db.execute('SELECT * FROM users WHERE username=? OR email=?',(request.form.get('username',''),request.form.get('username',''))).fetchone()
-  if u and verify_password(request.form.get('password',''),u['password_hash']): session['user_id']=u['id']; return redirect(request.args.get('next') or url_for('main.dashboard'))
+  require_csrf(); db=get_db(); username=request.form.get('username','').strip()
+  attempt_key='%s|%s'%(request.remote_addr,username.lower())
+  if login_blocked(attempt_key):
+   flash('تعداد تلاش‌های ناموفق ورود زیاد بود؛ چند دقیقه دیگر دوباره تلاش کنید','error')
+   return render_template('auth.html',mode='login'),429
+  u=db.execute('SELECT * FROM users WHERE username=? OR email=?',(username,username)).fetchone()
+  if u and verify_password(request.form.get('password',''),u['password_hash']):
+   clear_login_failures(attempt_key)
+   # Authed sessions start from a clean slate, so a session fixed before login
+   # (or replayed) carries no user id and gets a fresh CSRF token.
+   session.clear(); session['user_id']=u['id']; session['csrf_token']=secrets.token_urlsafe(32)
+   return redirect(request.args.get('next') or url_for('main.dashboard'))
+  record_login_failure(attempt_key)
   flash('نام کاربری یا رمز عبور نادرست است','error')
  return render_template('auth.html',mode='login')
 @main.route('/register',methods=['GET','POST'])
 def register():
  if request.method=='POST':
   require_csrf(); db=get_db(); username=request.form.get('username','').strip(); email=request.form.get('email','').strip(); pw=request.form.get('password','')
+  if len(pw)<MIN_PASSWORD_LENGTH:
+   flash('رمز عبور باید حداقل %d کاراکتر باشد'%MIN_PASSWORD_LENGTH,'error')
+   return render_template('auth.html',mode='register')
   try: db.execute('INSERT INTO users(username,email,phone,password_hash) VALUES(?,?,?,?)',(username,email,request.form.get('phone',''),hash_password(pw))); db.commit(); flash('ثبت نام انجام شد','success'); return redirect(url_for('main.login'))
   except Exception: flash('نام کاربری یا ایمیل تکراری است','error')
  return render_template('auth.html',mode='register')
-@main.route('/logout')
-def logout(): session.clear(); return redirect(url_for('main.login'))
+@main.post('/logout')
+@login_required
+def logout(): require_csrf(); session.clear(); return redirect(url_for('main.login'))
 @main.post('/api/lang')
 @login_required
 def lang():
@@ -71,8 +86,8 @@ def cad(device_id):
 def search():
  q='%'+request.args.get('q','').strip()+'%'; db=get_db(); out=[]
  for r in db.execute('SELECT d.id,d.model,d.code_name,b.name brand_name FROM devices d JOIN brands b ON b.id=d.brand_id WHERE d.model LIKE ? OR d.code_name LIKE ? OR b.name LIKE ?',(q,q,q)):out.append({'type':'device','id':r['id'],'label':r['brand_name']+' '+r['model'],'url':url_for('main.workbench',device_id=r['id'])})
- for r in db.execute('SELECT c.device_id,c.ref_des,c.name,c.ic_code,d.model FROM components c JOIN devices d ON d.id=c.device_id WHERE c.ref_des LIKE ? OR c.name LIKE ? OR c.ic_code LIKE ?',(q,q,q)):out.append({'type':'component','id':r['device_id'],'ref_des':r['ref_des'],'label':f"{r['ref_des']} {r['name'] or ''} {r['ic_code'] or ''} ({r['model']})"})
- for r in db.execute('SELECT n.device_id,n.name,d.model FROM nets n JOIN devices d ON d.id=n.device_id WHERE n.name LIKE ?',(q,)):out.append({'type':'net','id':r['device_id'],'label':f"{r['name']} ({r['model']})"})
+ for r in db.execute('SELECT c.device_id,c.ref_des,c.name,c.ic_code,d.model FROM components c JOIN devices d ON d.id=c.device_id WHERE c.ref_des LIKE ? OR c.name LIKE ? OR c.ic_code LIKE ?',(q,q,q)):out.append({'type':'component','id':r['device_id'],'ref_des':r['ref_des'],'label':"%s %s %s (%s)"%(r['ref_des'],r['name'] or '',r['ic_code'] or '',r['model'])})
+ for r in db.execute('SELECT n.device_id,n.name,d.model FROM nets n JOIN devices d ON d.id=n.device_id WHERE n.name LIKE ?',(q,)):out.append({'type':'net','id':r['device_id'],'label':'%s (%s)'%(r['name'],r['model'])})
  return jsonify(results=out[:100])
 @main.get('/api/ic-lookup')
 @login_required
