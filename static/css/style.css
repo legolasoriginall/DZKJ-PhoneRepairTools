@@ -1,0 +1,42 @@
+*{box-sizing:border-box}body{margin:0;background:#0c1118;color:#e6edf5;font:15px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif}a{color:#71c8ff;text-decoration:none}header{height:64px;padding:0 4vw;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #25313d;background:#111923}nav{display:flex;gap:20px;align-items:center}.brand{font-size:21px;font-weight:800;color:#f1f6fc}.brand small{font-size:12px;color:#8da3b8}.icon-btn,button,.button{cursor:pointer;border:1px solid #3b5064;background:#1a2734;color:#e6edf5;padding:9px 14px;border-radius:8px}.primary{background:#087e79;border-color:#119b95;color:white}.primary:disabled{opacity:.5}main{max-width:1500px;margin:28px auto;padding:0 24px}.hero,.workbench-head{display:flex;align-items:center;justify-content:space-between}.hero{padding:24px 0}.hero h1{font-size:34px;margin:5px 0}.eyebrow{color:#39c7bb;letter-spacing:.12em;font-size:11px}.toolbar{display:flex;gap:12px;margin:16px 0 28px}input,select,textarea{background:#0d151e;border:1px solid #354657;color:#edf5fc;padding:11px;border-radius:7px;max-width:100%}.toolbar input{flex:1}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:16px}.device,.plan,.auth,.locked{background:#131d28;border:1px solid #293848;border-radius:13px;padding:20px}.device-top{display:flex;justify-content:space-between}.brand-mark{background:#213d52;border-radius:50%;width:38px;height:38px;display:grid;place-items:center}.badge{padding:4px 9px;border-radius:20px;background:#334155;font-size:11px}.badge.vip{background:#694a0a;color:#ffdc79}.badge.pro{background:#164c69}.badge.free{background:#245747}.device p{color:#91a3b5}.button{display:inline-block;margin-top:6px}.auth{max-width:440px;margin:8vh auto}.auth form,.auth label{display:grid;gap:10px}.auth form{margin:20px 0}.auth label{margin:8px 0}.flash{padding:12px;margin-bottom:10px;background:#203b35;border-radius:8px}.flash.error{background:#552b32}.workbench{height:calc(100vh - 180px);min-height:570px;display:grid;grid-template-columns:230px minmax(350px,1fr) 250px;gap:10px}.workbench>aside,.board-area{background:#111a24;border:1px solid #293848;border-radius:10px;padding:12px;overflow:auto}.workbench aside input{width:100%}.cad-toolbar{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}.cad-toolbar button{padding:6px 9px}.views{display:grid;grid-template-columns:1fr 1fr;gap:8px;height:calc(100% - 55px)}#board-canvas{width:100%;height:100%;background:#18221d;border-radius:8px;touch-action:none}.schematic{background:#f1f5f9;color:#172234;border-radius:8px;overflow:auto;padding:10px}.schematic svg{width:100%;height:100%}.workbench[data-mode="board"] .schematic{display:none}.workbench[data-mode="schematic"] #board-canvas{display:none}.workbench[data-mode="board"] .views,.workbench[data-mode="schematic"] .views{grid-template-columns:1fr}.inspector pre{white-space:pre-wrap;font-family:inherit;color:#b9ccda}.inspector textarea{width:100%;min-height:120px}.inspector button{margin-top:8px}.component-item,.case-item{padding:8px;margin:5px 0;background:#1b2936;border-radius:6px;cursor:pointer}.component-item:hover,.case-item:hover{background:#23445a}.locked{text-align:center;margin:15vh auto;max-width:620px}.plans .plan strong{font-size:22px;color:#5fe0d4}table{width:100%;border-collapse:collapse;background:#121b25}th,td{text-align:start;padding:10px;border-bottom:1px solid #2a3845}.admin-grid{display:grid;grid-template-columns:1fr 1fr;gap:18px}.admin-grid section{overflow:auto;background:#121b25;border:1px solid #293848;border-radius:10px;padding:14px}#search-results{display:grid;gap:5px}.search-result{padding:8px;background:#1b2834;border-radius:6px}@media(max-width:900px){.workbench{grid-template-columns:180px 1fr;height:auto}.inspector{grid-column:1/-1}.views{height:600px}.admin-grid{grid-template-columns:1fr}}@media(max-width:600px){main{padding:0 12px}.workbench{display:flex;flex-direction:column}.workbench aside{max-height:260px}.views{height:460px;grid-template-columns:1fr}.schematic{display:none}header{padding:0 12px}.hero h1{font-size:26px}}[dir=rtl] body{font-family:Tahoma,"Vazirmatn",system-ui,sans-serif}
+/* --- Style for AI Diagnosis Cards --- */
+.diagnose-card {
+    background-color: #f8f9fa;
+    border: 1px solid #dee2e6;
+    border-radius: 4px;
+    padding: 12px;
+    margin-bottom: 10px;
+    cursor: pointer;
+    transition: background-color 0.2s;
+}
+
+.diagnose-card:hover {
+    background-color: #e9ecef;
+}
+
+.diagnose-card h4 {
+    margin-top: 0;
+    margin-bottom: 8px;
+    font-size: 1rem;
+    color: #333;
+}
+
+.diagnose-card p {
+    margin-bottom: 10px;
+    font-size: 0.875rem;
+    color: #666;
+}
+
+.button-small {
+    font-size: 0.75rem;
+    padding: 4px 8px;
+    text-decoration: none;
+    color: white;
+    background-color: #007bff;
+    border-radius: 3px;
+    display: inline-block;
+}
+
+.button-small:hover {
+    background-color: #0056b3;
+}

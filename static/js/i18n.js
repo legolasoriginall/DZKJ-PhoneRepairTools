@@ -1,0 +1,1 @@
+(()=>{window.apiFetch=(url,opts={})=>fetch(url,{...opts,headers:{...(opts.headers||{}),'X-CSRF-Token':window.CSRF||''}});document.addEventListener('click',e=>{const b=e.target.closest('[data-lang]');if(!b)return;apiFetch('/api/lang',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({lang:b.dataset.lang})}).then(()=>location.reload())})})();
