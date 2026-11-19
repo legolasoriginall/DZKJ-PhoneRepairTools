@@ -1,17 +1,18 @@
 import os, json, re, datetime, secrets
 from flask import Flask, Blueprint, render_template, request, redirect, url_for, session, g, jsonify, abort, flash, send_from_directory, current_app
 from .config import Config
-from .database import get_db, init_db, close_db
-from .auth import hash_password, verify_password, csrf_token, require_csrf, login_required, admin_required, has_vip_access
+from .database import get_db, close_db
+from .auth import hash_password, verify_password, csrf_token, require_csrf, login_required, admin_required
 from .payment import zarinpal_request, zarinpal_verify
 from .parsers import import_board_text, export_device_cad_json
 
 main=Blueprint("main", __name__)
-def rowdict(r): return dict(r) if r else None
+def json_list(value):
+ try: return json.loads(value) if value else []
+ except ValueError: return []
 def active_plan(u):
     return u and (u["role"]=="admin" or (u["plan"] in ("pro","vip") and (not u["sub_expires_at"] or u["sub_expires_at"]>datetime.datetime.now(datetime.timezone.utc).isoformat())))
 def device_access(d): return d and (d["access_level"]!="vip" or active_plan(g.user))
-def wants_json(): return request.path.startswith('/api/') or request.is_json
 
 @main.route('/')
 @main.route('/dashboard')
@@ -61,9 +62,7 @@ def cad(device_id):
  comps=[dict(x) for x in db.execute('SELECT * FROM components WHERE device_id=? ORDER BY ref_des',(device_id,))]; nets=[dict(x) for x in db.execute('SELECT * FROM nets WHERE device_id=?',(device_id,))]
  pads=[dict(x) for x in db.execute('SELECT p.*,n.name net_name FROM pads p LEFT JOIN nets n ON n.id=p.net_id WHERE p.device_id=?',(device_id,))]; wires=[dict(x) for x in db.execute('SELECT * FROM schematic_wires WHERE device_id=?',(device_id,))]; cases=[dict(x) for x in db.execute('SELECT * FROM repair_cases WHERE device_id=?',(device_id,))]
  for c in cases:
-  for k in ('highlight_nets','highlight_refs','jumper_paths_json'):
-   try:c[k]=json.loads(c[k]) if c[k] else []
-   except:pass
+  for k in ('highlight_nets','highlight_refs','jumper_paths_json'): c[k]=json_list(c[k])
  notes=[dict(x) for x in db.execute('SELECT * FROM tech_notes WHERE user_id=? AND device_id=?',(g.user['id'],device_id))]; bookmarked=bool(db.execute('SELECT 1 FROM bookmarks WHERE user_id=? AND device_id=?',(g.user['id'],device_id)).fetchone())
  return jsonify(device=dict(d),components=comps,nets=nets,pads=pads,schematic_wires=wires,repair_cases=cases,bookmarked=bookmarked,tech_notes=notes)
 
@@ -102,18 +101,14 @@ def diagnose():
  d=db.execute('SELECT * FROM devices WHERE id=?',(device_id,)).fetchone()
  if not d: return jsonify(error='not_found'),404
  if not device_access(d): return jsonify(error='vip_required',upgrade='/pricing'),403
- words={w for w in re.split(r'[^0-9a-zA-Z\u0600-\u06FF]+',symptoms.lower()) if len(w)>2}
+ words={w for w in re.findall(r'\w+',symptoms.lower()) if len(w)>2}
  scored=[]
  for c in db.execute('SELECT * FROM repair_cases WHERE device_id=?',(device_id,)):
   blob=' '.join(str(c[k] or '') for k in ('title_fa','title_en','symptoms_fa','symptoms_en','steps_fa','steps_en')).lower()
   score=sum(1 for w in words if w in blob)
-  if score:
-   try: refs=json.loads(c['highlight_refs']) if c['highlight_refs'] else []
-   except ValueError: refs=[]
-   text=(c['symptoms_en'] or c['symptoms_fa'] or c['steps_en'] or c['steps_fa'] or '').strip()
-   scored.append((score,{'id':c['id'],'title_fa':c['title_fa'],'title_en':c['title_en'],'snippet':text[:200],'highlight_refs':refs}))
+  if score: scored.append((score,c))
  scored.sort(key=lambda x:-x[0])
- return jsonify([item for _,item in scored[:5]])
+ return jsonify([{'title_fa':c['title_fa'],'title_en':c['title_en'],'snippet':(c['symptoms_en'] or c['symptoms_fa'] or '')[:200],'highlight_refs':json_list(c['highlight_refs'])} for _,c in scored[:5]])
 
 @main.route('/pricing',methods=['GET'])
 @login_required
@@ -128,14 +123,19 @@ def checkout(plan_id):
  if current_app.config.get('ZARINPAL_MERCHANT_ID'):
   x=zarinpal_request(plan['price_irr'],plan['name_en'],url_for('main.payment_callback',_external=True)); authority=x['authority'];mode=x['mode'];gateway=x['url'] or gateway
  db.execute('INSERT INTO payments(user_id,plan_id,amount_irr,authority,status,gateway_mode) VALUES(?,?,?,?,?,?)',(g.user['id'],plan_id,plan['price_irr'],authority,'pending',mode));db.commit(); return redirect(gateway)
+def _activate_plan(db,payment,ref_id):
+ exp=(datetime.datetime.now(datetime.timezone.utc)+datetime.timedelta(days=payment['duration_days'])).isoformat()
+ db.execute("UPDATE payments SET status='paid',ref_id=? WHERE id=?",(ref_id,payment['id']))
+ db.execute('UPDATE users SET plan=?,sub_expires_at=? WHERE id=?',(payment['code'],exp,payment['user_id']))
+ db.commit()
 @main.route('/payment/mock/<authority>',methods=['GET','POST'])
 def mock_gateway(authority):
  if request.method=='POST':
   db=get_db(); p=db.execute('SELECT p.*,pl.code,pl.duration_days FROM payments p JOIN plans pl ON pl.id=p.plan_id WHERE authority=?',(authority,)).fetchone()
   if not p: abort(404)
   if request.form.get('action')=='approve':
-   exp=(datetime.datetime.now(datetime.timezone.utc)+datetime.timedelta(days=p['duration_days'])).isoformat(); db.execute("UPDATE payments SET status='paid',ref_id=? WHERE id=?",('MOCK-'+secrets.token_hex(6),p['id'])); db.execute('UPDATE users SET plan=?,sub_expires_at=? WHERE id=?',(p['code'],exp,p['user_id']));db.commit(); return redirect(url_for('main.payment_callback',authority=authority,Status='OK'))
-  db.execute("UPDATE payments SET status='failed' WHERE id=?",(p['id'],));db.commit(); return redirect(url_for('main.payment_callback',authority=authority,Status='NOK'))
+   _activate_plan(db,p,'MOCK-'+secrets.token_hex(6)); return redirect(url_for('main.payment_callback',authority=authority,Status='OK'))
+  db.execute("UPDATE payments SET status='failed' WHERE id=?",(p['id'],)); db.commit(); return redirect(url_for('main.payment_callback',authority=authority,Status='NOK'))
  return render_template('mock_gateway.html',authority=authority)
 @main.get('/payment/callback')
 @login_required
@@ -143,14 +143,13 @@ def payment_callback():
  db=get_db(); p=db.execute('SELECT p.*,pl.code,pl.duration_days FROM payments p JOIN plans pl ON pl.id=p.plan_id WHERE authority=?',(request.args.get('authority'),)).fetchone()
  if not p: abort(404)
  if p['user_id']!=g.user['id']: abort(403)
+ if p['status']=='paid': return redirect(url_for('main.pricing'))
  if p['status']=='pending' and request.args.get('Status')=='OK' and p['gateway_mode']=='zarinpal':
   try: verified,ref_id=zarinpal_verify(p['authority'],p['amount_irr'])
   except Exception: verified,ref_id=False,''
-  if verified:
-   exp=(datetime.datetime.now(datetime.timezone.utc)+datetime.timedelta(days=p['duration_days'])).isoformat(); db.execute("UPDATE payments SET status='paid',ref_id=? WHERE id=?",(ref_id,p['id'])); db.execute('UPDATE users SET plan=?,sub_expires_at=? WHERE id=?',(p['code'],exp,p['user_id'])); db.commit()
-  else:
-   db.execute("UPDATE payments SET status='failed' WHERE id=?",(p['id'],)); db.commit()
- return redirect(url_for('main.pricing')) if p['status']=='paid' else ('Payment cancelled',400)
+  if verified: _activate_plan(db,p,ref_id); return redirect(url_for('main.pricing'))
+  db.execute("UPDATE payments SET status='failed' WHERE id=?",(p['id'],)); db.commit()
+ return 'Payment cancelled',400
 
 @main.route('/admin',methods=['GET','POST'])
 @admin_required
