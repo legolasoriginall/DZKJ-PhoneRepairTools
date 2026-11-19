@@ -171,13 +171,25 @@ def import_brd(device_id):
 @admin_required
 def user_update(user_id):
  require_csrf(); p=request.get_json(force=True); db=get_db(); db.execute('UPDATE users SET role=?,plan=? WHERE id=?',(p.get('role','technician'),p.get('plan','free'),user_id));db.commit();return jsonify(ok=True)
+def _user_upload_dir(user):
+    """Uploads live in a per-user folder; only admins may read across users."""
+    root=current_app.config['UPLOAD_FOLDER']
+    if user['role']=='admin': return root
+    private=os.path.join(root,str(user['id']))
+    os.makedirs(private,exist_ok=True)
+    return private
 @main.get('/uploads/<path:filename>')
-def uploads(filename): return send_from_directory(current_app.config['UPLOAD_FOLDER'],filename)
+@login_required
+def uploads(filename): return send_from_directory(_user_upload_dir(g.user),filename)
 @main.get('/healthz')
 def health(): return {'ok':True}
 
 def create_app(config_class=Config):
- app=Flask(__name__,instance_relative_config=True,template_folder='../templates',static_folder='../static'); app.config.from_object(config_class); os.makedirs(app.config['UPLOAD_FOLDER'],exist_ok=True); app.register_blueprint(main); app.teardown_appcontext(close_db)
+ app=Flask(__name__,instance_relative_config=True,template_folder='../templates',static_folder='../static'); app.config.from_object(config_class)
+ if not app.config.get('SECRET_KEY'):
+  if app.config.get('IS_PRODUCTION') and not app.config.get('TESTING'): raise RuntimeError('SECRET_KEY is not set. Refusing to start with an insecure default; set the SECRET_KEY environment variable, e.g. python -c "import secrets;print(secrets.token_hex(32))"')
+  app.config['SECRET_KEY']=secrets.token_hex(32); app.logger.warning('SECRET_KEY is not set; generated an ephemeral development key. Sessions will reset on restart and this is never allowed in production.')
+ os.makedirs(app.config['UPLOAD_FOLDER'],exist_ok=True); app.register_blueprint(main); app.teardown_appcontext(close_db)
  @app.before_request
  def load_user():
   g.user=get_db().execute('SELECT * FROM users WHERE id=?',(session.get('user_id'),)).fetchone() if session.get('user_id') else None
