@@ -102,7 +102,7 @@ def diagnose():
  d=db.execute('SELECT * FROM devices WHERE id=?',(device_id,)).fetchone()
  if not d: return jsonify(error='not_found'),404
  if not device_access(d): return jsonify(error='vip_required',upgrade='/pricing'),403
- words={w for w in re.split(r'[^0-9a-zA-Z\\u0600-\\u06FF]+',symptoms.lower()) if len(w)>2}
+ words={w for w in re.split(r'[^0-9a-zA-Z\u0600-\u06FF]+',symptoms.lower()) if len(w)>2}
  scored=[]
  for c in db.execute('SELECT * FROM repair_cases WHERE device_id=?',(device_id,)):
   blob=' '.join(str(c[k] or '') for k in ('title_fa','title_en','symptoms_fa','symptoms_en','steps_fa','steps_en')).lower()
