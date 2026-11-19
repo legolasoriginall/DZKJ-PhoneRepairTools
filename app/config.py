@@ -47,6 +47,5 @@ class Config:
     MAX_CONTENT_LENGTH=int(os.environ.get('MAX_CONTENT_LENGTH_MB','32'))*1024*1024
     ZARINPAL_MERCHANT_ID=os.environ.get('ZARINPAL_MERCHANT_ID','').strip()
     ZARINPAL_SANDBOX=os.environ.get('ZARINPAL_SANDBOX','true').lower() in ('1','true','yes')
-    ZARINPAL_CALLBACK_URL=os.environ.get('ZARINPAL_CALLBACK_URL','')
     SESSION_COOKIE_HTTPONLY=True
     SESSION_COOKIE_SAMESITE='Lax'

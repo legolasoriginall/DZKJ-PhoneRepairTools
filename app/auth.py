@@ -1,4 +1,4 @@
-import hashlib,hmac,secrets,datetime,functools
+import hashlib,hmac,secrets,functools
 from flask import session,request,abort,g,redirect,url_for,flash
 from .database import get_db
 
@@ -21,14 +21,6 @@ def require_csrf():
     payload=request.get_json(silent=True) if request.is_json else None
     supplied=request.headers.get('X-CSRF-Token') or request.form.get('csrf_token') or (payload.get('csrf_token') if isinstance(payload,dict) else None)
     if not expected or not supplied or not hmac.compare_digest(expected,supplied): abort(400,'CSRF validation failed')
-def has_vip_access(user):
-    if not user: return False
-    if user['role']=='admin': return True
-    if user['plan'] not in ('vip','pro'): return False
-    expires=user['sub_expires_at']
-    if not expires: return True
-    try: return datetime.datetime.fromisoformat(expires.replace('Z','+00:00'))>datetime.datetime.now(datetime.timezone.utc)
-    except ValueError: return False
 def login_required(fn):
     @functools.wraps(fn)
     def wrap(*a,**kw):
@@ -44,4 +36,3 @@ def admin_required(fn):
         if g.user['role']!='admin': abort(403)
         return fn(*a,**kw)
     return wrap
-def current_user_id(): return session.get('user_id')
