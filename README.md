@@ -20,7 +20,7 @@ GitHub Pages نمی‌تواند Flask را اجرا کند (فقط فایل ا�
 python run.py
 ```
 
-و آدرس `https://<codespace>-5000.app.github.dev` را باز کنید. این آدرس تا وقتی Codespace خاموش نشده فعال است؛ برای دامنه دائمی، ایمیج Docker همین ریپو را روی یک هاست کانتینری (Render/Railway/Fly) دیپلوی کنید.
+و آدرس `https://<codespace>-5000.app.github.dev` را باز کنید. این آدرس تا وقتی Codespace خاموش نشده فعال است؛ برای دامنه دائمی، ایمیج Docker همین ریپو را روی یک هاست کانتینری (Render/Railway/Fly) دیپلوی کنید. فایل `render.yaml` برای Render آماده است.
 
 ## امکانات
 
@@ -36,3 +36,31 @@ python run.py
 python -m unittest discover -s tests -v
 ```
 SQLite و فایل‌های آپلود در `instance/` ساخته می‌شوند. هیچ CDN یا سرویس خارجی برای اجرای پیش‌فرض لازم نیست.
+
+## ساختار پروژه / Repository layout
+
+| مسیر | توضیح |
+|---|---|
+| `app/` | پکیج Flask: `__init__.py` روت‌ها، `config.py` تنظیمات و محافظ `SECRET_KEY`، `database.py` اسکیمای SQLite و FTS، `auth.py` هش رمز و CSRF، `parsers.py` ایمپورت/اکسپورت BoardView، `payment.py` زرین‌پال، `seed.py` داده اولیه |
+| `templates/` | قالب‌های Jinja (`base.html` + داشبورد، ورک‌بنچ، قیمت‌ها، ادمین، ورود) |
+| `static/css/style.css` | استایل کل رابط |
+| `static/js/` | `cad-engine.js` رندر canvas، `workbench.js` منطق ورک‌بنچ، `i18n.js` و `admin-studio.js` |
+| `tests/test_suite.py` | تست‌های `unittest` (دیتابیس، FTS، لاگین، APIها) |
+| `sample_files/` | فایل نمونه `.brd` برای تست ایمپورت در Admin Studio |
+| `instance/` | دیتابیس SQLite و آپلودهای محلی؛ در گیت نیست |
+| `Dockerfile` / `render.yaml` | اجرای کانتینری و دیپلوی روی Render |
+| `run.py` / `wsgi.py` | اجرای محلی (Flask dev server) / نقطه ورود gunicorn |
+| `run.sh` / `run.bat` | لانچر یک‌کلیکی لینوکس‌مک / ویندوز |
+
+## تنظیمات محیطی / .env setup
+
+`app/config.py` فایل `.env` ریشه پروژه را خودکار می‌خواند (متغیرهای واقعی محیط بر آن اولویت دارند):
+
+```bash
+cp .env.example .env
+python -c "import secrets;print(secrets.token_hex(32))"   # مقدار خروجی را در SECRET_KEY بگذارید
+```
+
+- `SECRET_KEY` اجباری است. اگر خالی بماند: در حالت توسعه یک کلید موقت ساخته و `WARNING` لاگ می‌شود (سشن‌ها با ری‌استارت پاک می‌شوند)، و در پروداکشن (وقتی `APP_ENV=production` یا `RENDER`/`PORT` تنظیم شده باشد) برنامه با `RuntimeError` بالا نمی‌آید. هیچ مقدار پیش‌فرض هاردکدشده‌ای وجود ندارد.
+- `DATABASE_PATH` و `UPLOAD_FOLDER` مسیر SQLite و آپلودها هستند. آپلودها به تفکیک کاربر در `UPLOAD_FOLDER/<user_id>/` ذخیره می‌شوند و مسیر `/uploads/<file>` فقط با لاگین و تنها برای فایل‌های خود کاربر (یا ادمین) قابل خواندن است.
+- `ZARINPAL_MERCHANT_ID` و `ZARINPAL_SANDBOX` درگاه پرداخت را فعال می‌کنند؛ خالی بودن آن همان Mock Gateway آفلاین است.
