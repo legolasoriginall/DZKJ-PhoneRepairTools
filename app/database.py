@@ -18,6 +18,8 @@ CREATE TABLE IF NOT EXISTS repair_cases(id INTEGER PRIMARY KEY,device_id INTEGER
 CREATE TABLE IF NOT EXISTS bookmarks(user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,device_id INTEGER NOT NULL REFERENCES devices(id) ON DELETE CASCADE,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,PRIMARY KEY(user_id,device_id));
 CREATE TABLE IF NOT EXISTS view_history(id INTEGER PRIMARY KEY,user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,device_id INTEGER NOT NULL REFERENCES devices(id) ON DELETE CASCADE,viewed_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
 CREATE TABLE IF NOT EXISTS tech_notes(id INTEGER PRIMARY KEY,user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,device_id INTEGER NOT NULL REFERENCES devices(id) ON DELETE CASCADE,ref_des TEXT NOT NULL,note_text TEXT NOT NULL DEFAULT '',updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,UNIQUE(user_id,device_id,ref_des));
+CREATE TABLE IF NOT EXISTS login_attempts(id INTEGER PRIMARY KEY,attempt_key TEXT NOT NULL,attempted_at TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS idx_login_attempts_key ON login_attempts(attempt_key,attempted_at);
 CREATE INDEX IF NOT EXISTS idx_devices_brand ON devices(brand_id); CREATE INDEX IF NOT EXISTS idx_components_code ON components(ic_code); CREATE INDEX IF NOT EXISTS idx_pads_net ON pads(net_id); CREATE INDEX IF NOT EXISTS idx_history_user ON view_history(user_id);
 """
 
