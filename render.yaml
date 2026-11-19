@@ -1,0 +1,21 @@
+# Render blueprint: deploy this repository as a public HTTPS web service.
+# Free plan has an ephemeral filesystem, so the SQLite file lives in /tmp and
+# is re-seeded on every restart. Attach a paid disk and point DATABASE_PATH at
+# it (e.g. /var/data/repair_pro.db) if the data must persist.
+services:
+  - type: web
+    name: dzkj-phone-repair-tools
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    plan: free
+    healthCheckPath: /healthz
+    autoDeploy: true
+    envVars:
+      - key: SECRET_KEY
+        generateValue: true
+      - key: DATABASE_PATH
+        value: /tmp/repair_pro.db
+      - key: UPLOAD_FOLDER
+        value: /tmp/uploads
+      - key: ZARINPAL_MERCHANT_ID
+        value: ""
