@@ -57,7 +57,7 @@ class BasicTests(unittest.TestCase):
 
     def test_database_and_seed_exist(self):
         self.assertTrue(os.path.exists(TestConfig.DATABASE_PATH))
-        self.assertEqual(self.db.execute("SELECT COUNT(*) FROM devices").fetchone()[0], 65)
+        self.assertEqual(self.db.execute("SELECT COUNT(*) FROM devices").fetchone()[0], 95)
         self.assertGreater(self.db.execute("SELECT COUNT(*) FROM components").fetchone()[0], 100)
 
     def test_seeded_device_metadata(self):
@@ -110,6 +110,26 @@ class BasicTests(unittest.TestCase):
         ).fetchone()
         self.assertIsNotNone(row)
         self.assertEqual(match[0], row[0])
+
+    def test_catalog_import_is_dry_runnable_and_idempotent(self):
+        from app.catalog import import_rows
+        rows = [{'brand': 'Acme', 'brand_slug': 'acme', 'model': 'Review Phone',
+                 'release_year': '2024', 'soc_chipset': 'ReviewChip'}]
+        dry = import_rows(self.db, rows, 'unit-test', 'CC0', dry_run=True)
+        self.assertEqual((dry['brands'], dry['devices']), (1, 1))
+        self.assertIsNone(self.db.execute("SELECT 1 FROM devices WHERE model='Review Phone'").fetchone())
+
+        self.assertEqual(import_rows(self.db, rows, 'unit-test', 'CC0')['devices'], 1)
+        stored = self.db.execute(
+            "SELECT catalog_source,catalog_license,release_year FROM devices WHERE model='Review Phone'"
+        ).fetchone()
+        self.assertEqual((stored['catalog_source'], stored['catalog_license'], stored['release_year']),
+                         ('unit-test', 'CC0', 2024))
+        self.assertEqual(import_rows(self.db, rows, 'unit-test', 'CC0')['skipped'], 1)
+
+        self.db.execute("DELETE FROM devices WHERE model='Review Phone'")
+        self.db.execute("DELETE FROM brands WHERE slug='acme'")
+        self.db.commit()
 
     def test_login_and_search_api(self):
         self.assertEqual(self.client.get("/dashboard").status_code, 302)
